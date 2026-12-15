@@ -47,4 +47,5 @@ printf "%-28s %s\n" memory_recursiveprot  "$(has mm/memcontrol.c memory_recursiv
 printf "%-28s %s\n" MS_NOSYMFOLLOW        "$(has include/uapi/linux/mount.h MS_NOSYMFOLLOW)"
 printf "%-28s %s\n" CLONE_INTO_CGROUP     "$(has include/uapi/linux/sched.h CLONE_INTO_CGROUP)"
 printf "%-28s %s\n" GRND_INSECURE         "$(has include/uapi/linux/random.h GRND_INSECURE)"
+printf "%-28s %s\n" userns_raw_socket     "$(has net/ipv6/af_inet6.c 'ns_capable\(net->user_ns, CAP_NET_RAW\)')"
 printf "%-28s %s\n" selinux_nexthop_rows  "$(has security/selinux/nlmsgtab.c RTM_NEWNEXTHOP)"

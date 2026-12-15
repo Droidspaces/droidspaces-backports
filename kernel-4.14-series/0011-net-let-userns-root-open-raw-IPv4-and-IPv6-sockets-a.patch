@@ -1,0 +1,72 @@
+From 2152a255fa12d0ca67e65e1978d11c5dbbc29e22 Mon Sep 17 00:00:00 2001
+From: ravindu644 <droidcasts@protonmail.com>
+Date: Tue, 15 Dec 2026 21:20:41 +0530
+Subject: [PATCH] net: let userns root open raw IPv4 and IPv6 sockets again
+
+Google's "ANDROID: net: paranoid: Replace AID_NET_RAW checks with
+capable(CAP_NET_RAW)" (d846068e9824 in android-4.14) turned the raw socket
+check in inet_create() and inet6_create() from ns_capable() on the user
+namespace that owns the network namespace into a plain capable(), which
+asks for the capability in the initial user namespace. Mainline has
+tested the owning user namespace since 3.8:
+
+  52e804c6dfaa ("net: Allow userns root to control ipv4")
+  af31f412c7c7 ("net: Allow userns root to control ipv6")
+
+The line is there with and without CONFIG_ANDROID_PARANOID_NETWORK, so
+turning that option off does not help.
+
+The effect is that root of a user namespace owns its network namespace
+and still cannot open a raw socket in it. AF_PACKET is not affected,
+packet_create() already uses ns_capable(). In a container that runs in a
+user namespace systemd-networkd gets its DHCPv4 lease over AF_PACKET,
+then fails to open the ICMPv6 socket for router discovery and drops the
+whole interface:
+
+  eth0: Failed to start IPv6 Router Discovery: Operation not permitted
+  eth0: Failed
+
+iptables refuses to run for the same reason, and with it Docker's
+network setup.
+
+Restore the mainline check, with mainline's line break. Nothing changes
+for the initial user namespace: a network namespace it owns asks for
+the same capability as before.
+
+Signed-off-by: ravindu644 <droidcasts@protonmail.com>
+---
+ net/ipv4/af_inet.c  | 3 ++-
+ net/ipv6/af_inet6.c | 3 ++-
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/net/ipv4/af_inet.c b/net/ipv4/af_inet.c
+index 07989f89f..26c7d2517 100644
+--- a/net/ipv4/af_inet.c
++++ b/net/ipv4/af_inet.c
+@@ -302,7 +302,8 @@ static int inet_create(struct net *net, struct socket *sock, int protocol,
+ 	}
+ 
+ 	err = -EPERM;
+-	if (sock->type == SOCK_RAW && !kern && !capable(CAP_NET_RAW))
++	if (sock->type == SOCK_RAW && !kern &&
++	    !ns_capable(net->user_ns, CAP_NET_RAW))
+ 		goto out_rcu_unlock;
+ 
+ 	sock->ops = answer->ops;
+diff --git a/net/ipv6/af_inet6.c b/net/ipv6/af_inet6.c
+index afb20eb37..1229f0e44 100644
+--- a/net/ipv6/af_inet6.c
++++ b/net/ipv6/af_inet6.c
+@@ -175,7 +175,8 @@ static int inet6_create(struct net *net, struct socket *sock, int protocol,
+ 	}
+ 
+ 	err = -EPERM;
+-	if (sock->type == SOCK_RAW && !kern && !capable(CAP_NET_RAW))
++	if (sock->type == SOCK_RAW && !kern &&
++	    !ns_capable(net->user_ns, CAP_NET_RAW))
+ 		goto out_rcu_unlock;
+ 
+ 	sock->ops = answer->ops;
+-- 
+2.56.1
+

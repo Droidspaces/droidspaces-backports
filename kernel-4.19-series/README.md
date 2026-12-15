@@ -1,10 +1,12 @@
 # The 4.19 series
 
-Ten patches against Google's `android-4.19-stable` (4.19.325). Together they are everything
-a 4.19 Android kernel is missing to run systemd 258 through 262 as a Droidspaces guest.
+Eleven patches. Patches 1 to 10 are against Google's `android-4.19-stable` (4.19.325) and
+are everything a 4.19 Android kernel is missing to run systemd 258 through 262 as a
+Droidspaces guest.
 Every Android 4.19 kernel already has the Android R pidfd backport, so unlike 4.14 there is
 no prerequisite series. The changes are the same as the 4.14 series, ported fresh against
-4.19 context.
+4.19 context. Patch 11 is for unprivileged containers, on a vendor tree that has a check
+Google's 4.19 does not.
 
 Run `tools/probe-kernel.sh <your tree>` first. Vendor 4.19 kernels differ in what they
 already have. If the probe prints `yes` for a feature below, skip that patch.
@@ -38,6 +40,12 @@ already have it, and what goes wrong without it. The full story behind each one 
    DHCP in the container. Required for networking.
 10. `0010-x86-wire-up-close_range-and-faccessat2.patch`, the x86 table rows for 436 and
     439, split off because vendor x86 tables vary and no phone builds them. Only for x86.
+11. `0011-net-let-userns-root-open-raw-IPv4-and-IPv6-sockets-a.patch`, two lines back to
+    mainline's check. Skip if `userns_raw_socket yes`, which
+    Google's 4.19.325 does. Without it an unprivileged container, one that runs in a user
+    namespace, gets no network from networkd, and iptables does not run in it. Not needed for a privileged container. Any systemd
+    version. The [internals
+    page](../Documentation/Internals.md#why-an-unprivileged-container-has-no-network) has the why.
 
 Patches 3 to 8 only matter for systemd 260 and newer. The 4.14 series has one more patch,
 the `parent_tidptr` fix; the 4.19 backport never had that check, so it is not needed here.
@@ -47,6 +55,7 @@ the `parent_tidptr` fix; the 4.19 backport never had that check, so it is not ne
 ```
 git am 0001-*.patch 0002-*.patch 0003-*.patch 0004-*.patch 0005-*.patch
 git am 0006-*.patch 0007-*.patch 0008-*.patch 0009-*.patch
+git am 0011-*.patch        # unprivileged containers, if the probe says userns_raw_socket no
 git am 0010-*.patch        # x86 builds only
 ```
 
@@ -56,7 +65,8 @@ is the first thing to fail if a syscall number is wrong:
 ```
 make O=out ARCH=arm64 CC=clang ... fs/stat.o fs/open.o fs/file.o fs/utimes.o \
   net/core/sock.o net/core/rtnetlink.o kernel/exit.o kernel/fork.o kernel/signal.o \
-  security/selinux/nlmsgtab.o arch/arm64/kernel/sys.o arch/arm64/kernel/sys32.o
+  security/selinux/nlmsgtab.o arch/arm64/kernel/sys.o arch/arm64/kernel/sys32.o \
+  net/ipv4/af_inet.o net/ipv6/af_inet6.o
 ```
 
 ## When the table hunks of patch 6 reject
@@ -76,12 +86,12 @@ The code hunks of patch 6 are what matter and they applied on every tree tried.
 
 ## Where it was applied
 
-- `aosp-mirror/kernel_common`, branch `deprecated/android-4.19-stable`, 4.19.325. All ten.
+- `aosp-mirror/kernel_common`, branch `deprecated/android-4.19-stable`, 4.19.325. Patches 1 to 10.
   Compiled with Ubuntu clang 18.1.3 and `gki_defconfig` (LTO, CFI and shadow call stack
   off, since Ubuntu's clang lacks the CFI ignore list). No errors, no warnings in the changed
   files. The patch files reproduce the compiled tree byte for byte.
-- `ravindu644/android_kernel_sm_a135f` (Galaxy A13, Exynos 850), 4.19.198. All ten. This
-  tree still has the strict `CAP_NET_RAW` check in `sock_setbindtodevice()` and a KernelSU
+- `ravindu644/android_kernel_sm_a135f` (Galaxy A13, Exynos 850), 4.19.198. Patches 1 to
+  10. This tree still has the strict `CAP_NET_RAW` check in `sock_setbindtodevice()` and a KernelSU
   include in `fs/stat.c`; both broke an earlier version of patches 2 and 3.
 - `LineageOS/android_kernel_oneplus_sm8250`, 4.19.324. Patches 1 to 9. Patch 10 rejects
   because the tree spells its x86_64 table rows without the `__x64_sys_` prefix.
@@ -90,6 +100,8 @@ The code hunks of patch 6 are what matter and they applied on every tree tried.
   SO_BINDTOIFINDEX, clone3, close_range and epoll_pwait2, so patches 2, 7 and 8 are skipped.
   Patches 1, 3, 4, 5 and 9 apply unchanged. Patch 6 applies except its four table lines, see
   above.
+- `Kernels-by-ravindu644/samsung_kernel_t976n` (Galaxy Tab S7+ 5G, SM8250), 4.19.113.
+  Patch 11 only, the one tree here that needs it. Compiled.
 
 Not boot-tested on a device. The 4.14 series with the same changes was, and 4.19 lacks the
 same set of features.

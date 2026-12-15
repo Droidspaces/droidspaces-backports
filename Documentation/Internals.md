@@ -272,6 +272,22 @@ them apart; a tree without it needs the same seven lines in `kernel/cgroup/cgrou
 a tree with it must not get them, or the key is printed twice. The systemd-side fix would be one line, treating a missing `frozen`
 as 0, and is worth filing upstream, but the kernel line is what helps the phones today.
 
+## Why an unprivileged container has no network
+
+Such a container runs in a user namespace, so its root has `CAP_NET_RAW` there and not on
+the host. Mainline checks the namespace that owns the network namespace when a raw IPv4 or
+IPv6 socket is opened. Android common kernels up to 4.14 check the host's instead, since
+"ANDROID: net: paranoid: Replace AID_NET_RAW checks with capable(CAP_NET_RAW)"
+(d846068e9824 in android-4.14, c003a30a16fe in android-4.9). The line does not depend on
+`CONFIG_ANDROID_PARANOID_NETWORK`, and it stayed when Google removed that option's checks
+from 4.14 in 317336de579f. Google's 4.19 branches do not have it, Samsung's 4.19.113 does.
+
+networkd gets its DHCPv4 lease over a packet socket, which is checked correctly. Router
+discovery opens a raw ICMPv6 socket (`src/libsystemd-network/icmp6-util.c`), and when that
+fails `link_acquire_dynamic_ipv6_conf()` in `src/network/networkd-link.c` fails the whole
+interface before the lease is set. v255 and v262 have the same code. iptables opens a raw
+socket too, so Docker's network setup fails with it.
+
 ## Things that are not the problem
 
 - `clone3` is never called by systemd directly. glibc's posix_spawn uses it when
@@ -291,7 +307,7 @@ as 0, and is worth filing upstream, but the kernel line is what helps the phones
 ## What Google's common kernels have
 
 Probed on `aosp-mirror/kernel_common`. The one table in these docs, because five branches
-against seventeen features does not read as prose. Vendor trees derived from these branches
+against nineteen features does not read as prose. Vendor trees derived from these branches
 matched the corresponding Google branch line for line in every probe.
 
 | Feature | Kernel | 4.9-q (4.9.337) | 4.14-stable (4.14.336) | 4.19-stable (4.19.325) | android12-5.4-lts (5.4.301) | android13-5.10-lts |
@@ -300,6 +316,7 @@ matched the corresponding Google branch line for line in every probe.
 | NS_GET_NSTYPE ioctl | 4.11 | no | yes | yes | yes | yes |
 | TIOCGPTPEER | 4.13 | no | yes | yes | yes | yes |
 | SO_PEERGROUPS | 4.13 | no | yes | yes | yes | yes |
+| Raw sockets in a user namespace | 3.8 | no | no | yes | yes | yes |
 | cgroup2 nsdelegate | 4.13 | no | yes | yes | yes | yes |
 | cgroup2 cpu controller | 4.15 | no | no | yes | yes | yes |
 | pidfd_send_signal, CLONE_PIDFD, pidfd_open, pidfd poll | 5.1 to 5.3 | yes (Android backport) | yes (Android backport) | yes (Android backport) | yes | yes |

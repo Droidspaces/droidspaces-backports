@@ -5,7 +5,9 @@ container boot systemd 258 through 262 on an Android 4.9, 4.14, 4.19 or 5.4 kern
 
 systemd 258 raised its kernel baseline to 5.4 and 260 raised it to 5.10. The fallbacks that
 let it run on anything older are gone from the code. The patches here put back the handful
-of kernel features it now assumes. They are small, and most are mainline cherry-picks.
+of kernel features it now assumes. They are small, and most are mainline cherry-picks. The
+4.9, 4.14 and 4.19 series also carry one fix for unprivileged containers, which have no
+network without it under any systemd version.
 
 If you do not want to touch the kernel, pin systemd to 257. It still boots on 4.x.
 

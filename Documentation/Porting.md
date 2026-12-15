@@ -148,6 +148,8 @@ clones, and the Google trees also had their touched objects compiled.
 - Google Pixel 4a 5G and 5, `LineageOS/android_kernel_google_redbull`, 4.19.325.
 - Samsung Galaxy S20, `LineageOS/android_kernel_samsung_universal9830`, 4.19.325, with
   four syscall table lines by hand.
+- Samsung Galaxy Tab S7+ 5G, `Kernels-by-ravindu644/samsung_kernel_t976n`, 4.19.113, patch
+  11 of the 4.19 series only.
 - Google `android-4.9-q`, 4.9.337.
 - Samsung Galaxy A01, `Kernels-by-ravindu644/samsung_kernel_a015f`, 4.9.227. Booted with
   Fedora 44 and Arch Linux ARM.

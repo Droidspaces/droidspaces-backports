@@ -1,10 +1,11 @@
 # The 4.9 series
 
-Fifteen patches against Google's `android-4.9-q` (4.9.337). Patches 1 to 9 are everything
+Sixteen patches against Google's `android-4.9-q` (4.9.337). Patches 1 to 9 are everything
 a 4.9 Android kernel with the Android R pidfd backport is missing to boot systemd 258
 through 262 as a Droidspaces guest. Patch 10 is the x86 and 32-bit ARM table wiring.
 Patches 11 to 14 are 4.11 to 4.13 features systemd wants but does not need to boot. Patch
 15 is seven lines without which every stop of a login session hangs until its timeout.
+Patch 16 is for unprivileged containers only.
 
 4.9 differs from 4.14 and 4.19 in one big way: it has no `statx()` at all, and systemd 258
 removed its statx fallback. Patch 4 is that syscall, written for this series rather than
@@ -66,10 +67,16 @@ already have it, and what goes wrong without it. The full story behind each one 
     shutdown with a login open ends in SIGKILL. Prints `frozen 0` in `cgroup.events` the way
     kernel 5.2 does. Required for clean stops. The [internals
     page](../Documentation/Internals.md#why-stops-hang-without-the-frozen-key) has the why.
+16. `0016-net-let-userns-root-open-raw-IPv4-and-IPv6-sockets-a.patch`, two lines back to
+    mainline's check. Skip if `userns_raw_socket yes`, which none of Google's 4.9 branches say. Without it an unprivileged
+    container, one that runs in a user namespace, gets no network from networkd, and
+    iptables does not run in it. Not needed for a privileged container. Any systemd
+    version. The [internals
+    page](../Documentation/Internals.md#why-an-unprivileged-container-has-no-network) has the why.
 
 Patches 5 to 8 only matter for systemd 260 and newer. Ordering: 8 needs 7, 6 goes before 8
 because it raises the table sizes to 440, 13 after 12, and 11 after 3 because both add a
-line at the same spot in `asm-generic/socket.h`. 15 is independent of the rest.
+line at the same spot in `asm-generic/socket.h`. 15 and 16 are independent of the rest.
 
 ## Apply
 
@@ -77,6 +84,7 @@ line at the same spot in `asm-generic/socket.h`. 15 is independent of the rest.
 git am 0001-*.patch 0002-*.patch 0003-*.patch 0004-*.patch 0005-*.patch
 git am 0006-*.patch 0007-*.patch 0008-*.patch 0009-*.patch 0015-*.patch
 git am 0011-*.patch 0012-*.patch 0013-*.patch 0014-*.patch    # soft, recommended
+git am 0016-*.patch        # unprivileged containers
 git am 0010-*.patch        # x86 and 32-bit ARM builds only
 ```
 
@@ -87,7 +95,8 @@ is the first thing to fail if a syscall number is wrong:
 make O=out ARCH=arm64 CC=clang ... fs/stat.o fs/open.o fs/file.o fs/utimes.o fs/nsfs.o \
   fs/devpts/inode.o drivers/tty/pty.o drivers/tty/tty_io.o net/core/sock.o \
   net/core/rtnetlink.o kernel/exit.o kernel/fork.o kernel/signal.o kernel/cgroup.o \
-  security/selinux/nlmsgtab.o arch/arm64/kernel/sys.o arch/arm64/kernel/sys32.o
+  security/selinux/nlmsgtab.o arch/arm64/kernel/sys.o arch/arm64/kernel/sys32.o \
+  net/ipv4/af_inet.o net/ipv6/af_inet6.o
 ```
 
 ## The statx patch
@@ -120,10 +129,10 @@ Galaxy A01 and nothing around file metadata has misbehaved so far. If something 
 
 ## Where it was applied
 
-- `aosp-mirror/kernel_common`, branch `deprecated/android-4.9-q`, 4.9.337. All fifteen.
-  Before the series the probe showed pidfd, PSI and `GRND_INSECURE` present and everything
+- `aosp-mirror/kernel_common`, branch `deprecated/android-4.9-q`, 4.9.337. Patches 1 to
+  15, and patch 16 applied only. Before the series the probe showed pidfd, PSI and `GRND_INSECURE` present and everything
   else absent; after it only the cgroup2 items are still missing, and those are soft. The
-  sixteen objects above compiled with Ubuntu clang 18.1.3 and `cuttlefish_defconfig`, no
+  sixteen objects of patches 1 to 15 compiled with Ubuntu clang 18.1.3 and `cuttlefish_defconfig`, no
   errors, no warnings. The patch files reproduce the compiled tree byte for byte.
 - `Kernels-by-ravindu644/samsung_kernel_a015f` (Galaxy A01, SDM439), 4.9.227. Patches 1 to
   9 and 11 to 15 unchanged. Patch 10 rejects: the tree has no `arch/arm/kernel/calls.S` and
@@ -136,12 +145,13 @@ Galaxy A01 and nothing around file metadata has misbehaved so far. If something 
   stopping the container with a root login open stops the session scope and
   `user@0.service` at once and Arch runs its shutdown sequence through to "Powering off".
   This tree has KernelSU hooks in `fs/open.c` and `fs/stat.c` and KNOX socket options after
-  `SO_COOKIE`, which is what the hunks were shaped around.
+  `SO_COOKIE`, which is what the hunks were shaped around. Patch 16 compiled on it, not
+  booted yet.
 - `aosp-mirror/kernel_common`, branch `deprecated/android-4.9-p-release`, 4.9.118, Android
-  9, no pidfd. All fifteen unchanged after the pidfd backport. The objects above plus
+  9, no pidfd. All sixteen unchanged after the pidfd backport. The objects of patches 1 to 15 plus
   `kernel/pid.o` and `fs/proc/base.o` compiled with `defconfig`.
 - `aosp-mirror/kernel_common`, branch `deprecated/android-4.9-p`, 4.9.299, no pidfd. All
-  fifteen unchanged after the pidfd backport. Applied only.
+  sixteen unchanged after the pidfd backport. Applied only.
 
 ## Deviations from mainline
 

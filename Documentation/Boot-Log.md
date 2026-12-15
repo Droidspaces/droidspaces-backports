@@ -35,6 +35,13 @@ it on the init command line; another runtime has to do the same.
 up manager: Invalid argument` in its log. The kernel lacks the nexthop netlink group.
 Patch 10.
 
+**`eth0: Failed to start IPv6 Router Discovery: Operation not permitted`, then `eth0:
+Failed`, and eth0 has no IPv4 address.** An unprivileged container, with any systemd
+version. The DHCP server has the lease, networkd never sets it. The kernel refuses raw
+sockets in a user namespace. Patch 11 of the 4.14 and of the 4.19 series, patch 16 of the
+4.9 series. Until the kernel has it, `IPv6AcceptRA=no` in the container's `.network` file
+brings IPv4 up.
+
 **`ld.lld: error: undefined symbol: __compiletime_assert_NNN` referenced by nlmsgtab.c.**
 A kernel build error, not a boot error. `RTM_MAX` was raised without the matching SELinux
 rows. Patch 10 carries them; if you ported the change by hand, add the rows.

@@ -1,7 +1,8 @@
 # The 4.14 series
 
-Ten patches. Together they are everything a 4.14 Android kernel with the Android R pidfd
-backport is missing to run systemd 258 through 262 as a Droidspaces guest. Every hunk is
+Eleven patches. Patches 1 to 10 are everything a 4.14 Android kernel with the Android R
+pidfd backport is missing to run systemd 258 through 262 as a Droidspaces guest. Patch 11
+is for unprivileged containers only. Every hunk is
 written so that vendor additions in the same functions do not get in the way.
 
 Run `tools/probe-kernel.sh <your tree>` first. If it prints `pidfd_open no`, apply
@@ -38,9 +39,15 @@ already have it, and what goes wrong without it. The full story behind each one 
 10. `0010-rtnetlink-accept-nexthop-message-types-and-multicast.patch`, original, not a
     backport. Skip if `nexthop_RTNLGRP yes`. Without it networkd exits on startup, so no
     DHCP in the container. Required for networking.
+11. `0011-net-let-userns-root-open-raw-IPv4-and-IPv6-sockets-a.patch`, two lines back to
+    mainline's check. Skip if `userns_raw_socket yes`. Without it an unprivileged
+    container, one that runs in a user namespace, gets no network from networkd, and
+    iptables does not run in it. Not needed for a privileged container. Any systemd
+    version. The [internals
+    page](../Documentation/Internals.md#why-an-unprivileged-container-has-no-network) has the why.
 
 Patches 4 to 9 only matter for systemd 260 and newer. Fedora 44 ships 259, so it boots with
-patches 1, 2, 3 and 10 alone; Arch ships 262 and needs all ten.
+patches 1, 2, 3 and 10 alone; Arch ships 262 and needs all of 1 to 10.
 
 ## Apply
 
@@ -54,7 +61,7 @@ is the first thing to fail if a syscall number is wrong:
 ```
 make O=out ARCH=arm64 ... kernel/exit.o kernel/fork.o kernel/signal.o net/core/sock.o \
   fs/stat.o fs/open.o fs/file.o fs/utimes.o net/core/rtnetlink.o security/selinux/nlmsgtab.o \
-  arch/arm64/kernel/sys.o arch/arm64/kernel/sys32.o
+  arch/arm64/kernel/sys.o arch/arm64/kernel/sys32.o net/ipv4/af_inet.o net/ipv6/af_inet6.o
 ```
 
 If a one-line syscall table hunk in patch 7 or 9 rejects, your tree already has other
@@ -63,12 +70,13 @@ syscalls after 434. Add the row by hand and leave `__NR_syscalls` and
 
 ## Where it was applied
 
-All ten, in order, with `git am`, no hand edits:
+All eleven, in order, with `git am`, no hand edits:
 
 - `Kernels-by-ravindu644/samsung_kernel_exynos9820_extremerom`, 4.14.356. Compiled and
-  booted with Fedora 44 and Arch Linux ARM, the screenshots in the main README.
+  booted with Fedora 44 and Arch Linux ARM, the screenshots in the main README. Patch 11
+  booted on the Galaxy S10 with an unprivileged Ubuntu 24.04 (systemd 255) on 2026-12-15.
 - `aosp-mirror/kernel_common`, branch `deprecated/android-4.14-stable`, 4.14.336. Touched
-  objects compiled.
+  objects of patches 1 to 10 compiled, patch 11 applied only.
 - `Kernels-by-ravindu644/samsung_kernel_SCV41_droidspaces`, 4.14.190. Applied.
 - `Kernels-by-ravindu644/samsung_kernel_exynos9820_stockrom`, branch `pure-stock`,
   4.14.113. Applied after the pidfd backport. This is Samsung's Android 9 kernel with no

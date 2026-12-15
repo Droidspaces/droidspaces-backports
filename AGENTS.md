@@ -69,8 +69,8 @@ and compiled. Treat it as a build artifact, not a source file.
   what was changed and why, and a `Conflicts:` line names the files that needed hand
   placement. The 5.4 series carries the same note in a `[ported by hand: ...]` block
   instead; either form is fine, nothing else goes into the body.
-- The original patches, the nexthop stub in every series, the reduced statx on 4.9 and the
-  `frozen 0` line on 4.9, keep their own author and explain the problem they solve in
+- The original patches, the nexthop stub in every series, the reduced statx on 4.9, the
+  `frozen 0` line on 4.9 and the raw socket check on 4.9, 4.14 and 4.19, keep their own author and explain the problem they solve in
   their body. Do not rewrite them into cherry-picks.
 - A patch adds one feature. Do not merge two patches because they touch the same file,
   and do not split one because it is large. The README's "skip if the probe says yes"
@@ -118,7 +118,7 @@ Keep them that way.
   depth goes to `Internals.md`, nowhere else.
 - No tables except two: the screenshot gallery in the README, which is an HTML table so
   the images sit side by side, and the Google common kernel matrix in `Internals.md`,
-  which compares five branches against seventeen features and does not work as prose.
+  which compares five branches against nineteen features and does not work as prose.
   Anything else that wants to be a table is a bulleted list or a paragraph.
 - Headings are plain phrases. No numbered sections, no "Overview", no "Summary", no
   "Conclusion", no "Key takeaways".
